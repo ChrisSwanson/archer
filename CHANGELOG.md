@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.5 — 2026-11-29
+
+Updates two dependencies with security advisories. Neither was reachable in Archer.
+
+### Security
+
+- **`npm audit` reported seven advisories (six moderate, one low) in Hono and its Node server, which the MCP SDK brings in.** Both are updated to fixed versions, and the audit of the runtime dependencies is clean; the installed package never contained their code. ([advisories](docs/security/advisories.md))
+- **The audit also reports the docs site's development tools (VitePress's own Vite and esbuild).** No stable VitePress fixes these yet. The published site is static files, and the esbuild server concerned is never started. Do not expose the docs development server to a network. ([advisories](docs/security/advisories.md))
+
 ## 0.15.4 — 2026-11-26
 
 Clicks land on the connection you meant, editor drawings stay clear of the Diagram Key, the test tools move to Vitest 5, and the release checks are more reliable.

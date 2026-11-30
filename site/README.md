@@ -5,11 +5,13 @@ VitePress 1.6.4, with the default theme adapted to Archer's Fira Sans typography
 ```sh
 npm run docs:dev
 npm run docs:build
-npm run docs:preview -- --host 127.0.0.1 --port 4173
+npm run docs:preview -- --port 4173
 npm run docs:test:browser
 node --import tsx site/scripts/references-check.mjs
 npm --workspace ts test -- test/site
 ```
+
+`docs:preview` listens on every network interface (VitePress 1.6.4 ignores `--host`), so stop it when you are done.
 
 The build output is `site/.vitepress/dist`. `ARCHER_DOCS_BASE` overrides the default `/archer/`; set it for both build and browser checks. For example, `ARCHER_DOCS_BASE=/ npm run docs:build` targets a custom domain's root.
 

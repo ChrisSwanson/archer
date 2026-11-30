@@ -51,3 +51,17 @@ moderate packages, 12 advisories. After the upgrades below, `npm audit` reports 
 `scripts/patch-mermaid.mjs` (the root postinstall) patches only Mermaid, which is unchanged at
 12.2.0. After the upgrades: both typechecks, the ts and ui vitest suites, the page build, the ts
 bundle and the Mermaid-rendering browser tests pass.
+
+Audit of 2026-11-27 (npm 10.9.9, Node 22) on v0.15.4's lockfile: 5 packages, 2 moderate affecting
+packages in `ts` dependencies and 3 dev-only (1 high). After the lockfile update below,
+`npm audit --omit=dev` reports 0.
+
+| Package (was → now) | Advisory | Severity | Shipped? | Decision (2026-11-27) |
+|---|---|---|---|---|
+| hono 4.13.13 → 4.13.23 | GHSA-4m76-xfj5-7975, GHSA-h7mg-cq63-vhpq, GHSA-3gg2-335m-rxc6, GHSA-46wx-v44x-9hh2, GHSA-4h7h-rv7c-7m2v (mount and router middleware bypasses, `css` helper injection, `csrf()` and form validator gaps) | moderate; GHSA-3gg2-335m-rxc6 is low | no: it comes through `@modelcontextprotocol/sdk`'s HTTP transports | **Fixed in 4.13.23** (lockfile; within the SDK's range). It was not reachable before: Archer imports only the SDK's stdio server, client, in-memory transport and types (`ts/src/mcp/`), and the shipped `dist/` contains no Hono code (checked in the installed 0.15.3 package). |
+| @hono/node-server 2.1.5 → 2.1.11 | GHSA-qv5m-9pm6-hqp3 (unhandled `ECONNRESET` in a WebSocket upgrade), GHSA-jpvv-r467-5p4w (backslash as a path separator) | moderate | no, as above | **Fixed in 2.1.11.** Not reachable before, for the same reason; Archer's own HTTP service does its own routing. |
+| vite 5.4.21 (VitePress's own copy; the page's vite is 8.3.8) | GHSA-4w7w-66w2-5vf9, GHSA-9jrq-w75r-8gcw, GHSA-rq7h-c2jc-7f22, GHSA-fx2h-pf6j-xcff and the launch-editor advisories | high | dev-only: the docs site's dev server | **Not reachable in anything shipped because** the docs site is published as static files built by `vitepress build`; these advisories concern Vite's dev server (`npm run docs:dev`), which listens on localhost by default. `docs:preview` does not run Vite: it serves the built static files (sirv). It listens on every network interface and ignores `--host` (checked 2026-11-29), so others on the network can read the built docs while it runs. No fixed VitePress is released (latest 1.6.4; 2.0 is alpha). Revisit when VitePress 2 is stable; until then, do not expose the docs dev server to a network. |
+| esbuild 0.21.5 (VitePress's copy), vitepress 1.6.4 | GHSA-67mh-4wv8-2f99 (any website can query the dev server) | moderate | dev-only, as above | **Not reachable because** the advisory is in esbuild's own `serve` server, which neither docs command starts: Vite uses esbuild only to transform and bundle dependencies. npm reports vitepress because it depends on this Vite and esbuild. |
+
+After the update: a clean `npm ci` and `npm ls --all` pass, and the ts MCP and socket tests (283)
+pass.
