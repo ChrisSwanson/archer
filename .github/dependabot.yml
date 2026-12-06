@@ -1,33 +1,48 @@
 # The workflows pin every action to a commit (a tag can be moved); Dependabot proposes the updates.
 # npm covers the root lockfile, which holds both workspaces (ts, ui) and the docs site's tools.
-# Minor and patch updates arrive as one weekly PR per ecosystem, so CI runs once for the batch.
-# Majors are not grouped: each arrives as its own PR, to be upgraded deliberately. They are not
-# ignored by default, since ignore rules may also filter a security update that needs a major; the
-# exceptions are the holds under `ignore` below, each with its reason and the condition that ends it.
-# The cooldown applies to version updates only; security updates are never delayed.
+#
+# Every Monday each ecosystem gets one PR for its patch and minor updates (the `weekly` group), and each
+# major its own PR, so one that needs work does not hold the others back. A person reviews and merges
+# them (.claude/skills/archer-pr-flow). Automatic merging of the safe ones is being designed separately.
+#
+# Security updates are on in the repository's settings (since 2026-12-06): for an alert Dependabot can
+# fix, it opens a PR without waiting for Monday, grouped as one `security` PR per ecosystem and run.
+# The cooldown applies to version updates only.
+# Holds are under `ignore`, each with its reason and the condition that ends it.
 version: 2
+
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: monday
     cooldown:
       default-days: 7
     groups:
-      actions:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      weekly:
+        update-types: [minor, patch]
         patterns: ["*"]
 
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+      day: monday
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
     versioning-strategy: increase
     groups:
-      npm-minor-and-patch:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      weekly:
         update-types: [minor, patch]
+        patterns: ["*"]
     ignore:
       # Node 22 is the supported runtime (engines: >=22.18); the types follow it.
       - dependency-name: "@types/node"
