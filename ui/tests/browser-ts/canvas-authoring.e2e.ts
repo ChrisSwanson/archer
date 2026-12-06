@@ -169,6 +169,21 @@ for (const drop of ["body", "handle"] as const) {
   });
 }
 
+test("dragging the selected arrow's source to another node's body reattaches it once", async ({ page }) => {
+  await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html?reconnect=1`);
+  await expect(page.locator(".react-flow")).toHaveAttribute("data-framed", "true");
+  await clickConnection(page);
+  const from = (await page.locator(".react-flow__edge.selected .react-flow__edgeupdater-source").boundingBox())!;
+  const to = (await node(page, "c").boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.getByTestId("events")).toHaveText(
+    JSON.stringify([{ kind: "reconnect", id: "e1", end: "source", target: "c" }]),
+  );
+});
+
 test("a movable node shows the grab cursor and changes to grabbing during a drag", async ({ page }) => {
   await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html`);
   const target = node(page, "b");

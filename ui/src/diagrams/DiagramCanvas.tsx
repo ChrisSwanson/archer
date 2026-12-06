@@ -1107,7 +1107,11 @@ function Flow(props: {
   const instance = useRef<Pick<ReactFlowInstance, "screenToFlowPosition"> | null>(null);
   const refusedGroupedDrag = useRef<string | null>(null);
   // While a connection (or an arrow's end) is being dragged: the node under the pointer is the drop target, shown with an outline.
-  const connecting = useRef(false);
+  const connecting = useRef<"new" | "reconnect" | null>(null);
+  // Set by onReconnectStart, which React Flow 13 calls synchronously just before onConnectStart for the
+  // same press, and consumed there. Each press decides its own kind, so a gesture whose end never
+  // arrived (focus lost mid-drag) cannot make the next plain connection count as a reconnect.
+  const reconnectStarting = useRef(false);
   const dropTarget = useRef<HTMLElement | null>(null);
   const markDropTarget = (element: HTMLElement | null): void => {
     if (dropTarget.current === element) return;
@@ -1145,7 +1149,8 @@ function Flow(props: {
   // Mirrors `connecting` for the stylesheet: every node shows its handles during the drag.
   const [connectDrag, setConnectDrag] = useState(false);
   const startConnecting = (fromId: string | null | undefined): void => {
-    connecting.current = true;
+    connecting.current = reconnectStarting.current ? "reconnect" : "new";
+    reconnectStarting.current = false;
     setConnectDrag(true);
     const move = (event: globalThis.PointerEvent) => {
       const at = nodeAt(event);
@@ -1543,17 +1548,16 @@ function Flow(props: {
         mousePan.current = true;
       }
     },
-    onReconnectStart: () => startConnecting(null),
-    onReconnectEnd: (event, edge, handleType, state) => {
-      connecting.current = false;
-      const cancelled = connectCancelled.current;
-      markDropTarget(null);
-      if (!editing || hand || cancelled || state.isValid === true) return;
-      // Dropped on a shape's body rather than its small handle: reattach to that shape.
+    // React Flow also calls onConnectStart/End for a reconnect. Share drag tracking,
+    // but leave its body drop to onReconnectEnd, which knows the original edge.
+    onReconnectStart: () => {
+      reconnectStarting.current = true;
+    },
+    onReconnectEnd: (event, edge, fixedHandle, state) => {
+      if (!editing || hand || connectCancelled.current || state.isValid === true) return;
+      const movedEnd = fixedHandle === "source" ? "target" : "source";
       const id = dropTargetAt(event);
-      if (!id) return;
-      if (handleType === "source" && id !== edge.source) props.authoring?.onEdgeRetarget?.(edge.id, "source", id);
-      else if (handleType === "target" && id !== edge.target) props.authoring?.onEdgeRetarget?.(edge.id, "target", id);
+      if (id && id !== edge[movedEnd]) props.authoring?.onEdgeRetarget?.(edge.id, movedEnd, id);
     },
     onReconnect: (oldEdge, connection) => {
       if (!editing || hand || connectCancelled.current) return;
@@ -1592,10 +1596,11 @@ function Flow(props: {
         props.authoring?.onConnect?.(connection.source, connection.target);
     },
     onConnectEnd: (event, state) => {
-      connecting.current = false;
-      const cancelled = connectCancelled.current;
+      const reconnecting = connecting.current === "reconnect";
+      connecting.current = null;
       markDropTarget(null);
-      if (!editing || hand || cancelled || state.isValid === true || !state.fromNode) return;
+      if (reconnecting || !editing || hand || connectCancelled.current || state.isValid === true || !state.fromNode)
+        return;
       // Dropped anywhere on another shape, not only on its handle: connect to it.
       const id = dropTargetAt(event);
       if (!id || id === state.fromNode.id) return;
