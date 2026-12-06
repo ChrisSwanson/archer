@@ -5,10 +5,8 @@ import { bootPlayground, type PlaygroundBoot } from "./boot";
 import { showStartupFailure } from "./startup-failure";
 import { followDocsTheme, startDocsTheme } from "./docs-theme";
 import { startLayoutWorker } from "./worker";
-// React Flow's defaults before the page's stylesheet, as on the live page, whose App imports them before its entry
-// imports `styles.css`: the page restyles React Flow's controls with selectors no more specific than React Flow's own,
-// so whichever loads later wins. Here the App arrives in the view's chunk, after this entry's stylesheet, and the
-// canvas column drew React Flow's filled, ruled, dark-inked buttons instead of the app's.
+// Load the canvas defaults with the shell even when the view chunk arrives later.
+// React Flow puts those defaults in @layer xyflow. Archer's unlayered styles take precedence.
 import "@xyflow/react/dist/style.css";
 import "../styles.css";
 import "../theme/current-font.css";

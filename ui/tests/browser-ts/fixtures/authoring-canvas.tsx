@@ -13,9 +13,9 @@ const layout: LayoutResult = {
   direction: "lr",
   notation: "flowchart",
   groups: grouped ? [{ id: "g", label: "Group", parentId: undefined, x: 0, y: 0, width: 620, height: 340 }] : [],
-  nodes: ["a", "b"].map((id, i) => ({
+  nodes: (params.has("reconnect") ? ["a", "b", "c"] : ["a", "b"]).map((id, i) => ({
     id,
-    label: id === "a" ? "Client" : "Server",
+    label: ["Client", "Server", "Database"][i]!,
     x: 80 + i * 280,
     y: 100 + i * 80,
     width: 140,
@@ -60,6 +60,9 @@ function Fixture() {
       setPositions((previous) => ({ ...previous, [id]: position }));
       append({ kind: "move", id, position });
     },
+    ...(params.has("reconnect")
+      ? { onEdgeRetarget: (id, end, target) => append({ kind: "reconnect", id, end, target }) }
+      : {}),
     onConnect: (source, target) => append({ kind: "connect", source, target }),
     onNodeLabelEdit: (id) => {
       setEditing(`node:${id}`);
@@ -78,6 +81,7 @@ function Fixture() {
           state={{ status: "ready", layout }}
           authoring={params.has("reader") ? undefined : authoring}
           selection={selection}
+          onMarqueeChange={(nodeIds, edgeIds) => setSelection({ nodeIds: [...nodeIds], edgeIds: [...edgeIds] })}
           onNodeClick={(id) => setSelection({ nodeIds: [id], edgeIds: [] })}
           onEdgeClick={(id) => setSelection({ nodeIds: [], edgeIds: [id] })}
         />

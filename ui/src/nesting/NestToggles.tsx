@@ -11,7 +11,7 @@
  * in select mode alike. A button is keyed by its container, so the "+" that opens a box is the
  * same element as the "−" that closes its frame: focus stays on it across the press.
  */
-import { useStore, useStoreApi } from "@xyflow/react";
+import { useReactFlowStoreApi, useViewportStore } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { LayoutResult } from "../layout/elk-layout";
 import { tooSmallToRead } from "../diagrams/viewport-fit";
@@ -113,8 +113,8 @@ export function NestToggles(props: {
   /** Drawn ids the agent's emphasis colours: their opens are laid out ahead first. */
   readonly emphasised?: ReadonlySet<string>;
 }): JSX.Element | null {
-  const transform = useStore((state) => state.transform);
-  const store = useStoreApi();
+  const transform = useViewportStore((state) => state.transform);
+  const { viewportStore } = useReactFlowStoreApi();
   const controls = useMemo(() => nestControls(props.layout), [props.layout]);
   // Each closed box's corner radius as drawn (shapes differ: 4, 6, 8 px), read once its box is on the page.
   const corners = useRef(new Map<string, number>());
@@ -156,7 +156,7 @@ export function NestToggles(props: {
       width,
       height,
       transform: [tx, ty, zoom],
-    } = store.getState();
+    } = viewportStore.getState();
     const centre = width > 0 && height > 0 ? { x: (width / 2 - tx) / zoom, y: (height / 2 - ty) / zoom } : undefined;
     const order = prefetchOrder(layout, {
       hinted: hinted.current,
@@ -203,7 +203,7 @@ export function NestToggles(props: {
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={(event) => {
                   event.stopPropagation();
-                  const [tx, ty, zoom] = store.getState().transform;
+                  const [tx, ty, zoom] = viewportStore.getState().transform;
                   props.anchor.current = {
                     groupId: control.groupId,
                     screen: { x: control.x * zoom + tx, y: control.y * zoom + ty },

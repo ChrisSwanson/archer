@@ -912,15 +912,8 @@ export function toXFlowEdges(
          * `toXFlowNodes` states it, and for the same reason.
          *
          * `focusable: false` is NOT "unreachable by keyboard". It switches off
-         * React Flow's version of reachability, which in v12.11.2 means
-         * `tabIndex: 0` on EVERY edge, `role="group"`, an `aria-describedby`
-         * pointing at "press enter or space to select an edge", and an
-         * `onKeyDown` that calls `addSelectedEdges`. That last one lands in
-         * `triggerEdgeChanges`, and this flow is controlled -- an `edges` prop
-         * with no `onEdgesChange` -- so the change is dropped and the gesture
-         * the description promised does nothing at all. The tab stop, the
-         * role, the name and the keys are therefore ours, set below and
-         * handled on the canvas surface.
+         * React Flow's keyboard handler emits a selection changeset. Archer handles
+         * keyboard activation on the canvas and gives the edges one roving tab stop.
          *
          * `button` rather than `group`, matching the nodes: this is a control
          * Enter and Space operate. `aria-roledescription="edge"` is React
