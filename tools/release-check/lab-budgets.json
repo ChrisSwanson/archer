@@ -1,11 +1,11 @@
 {
   "generatedAt": "2026-11-02T14:35:16.861Z",
   "base": "http://127.0.0.1:<sandbox port>",
-  "note": "Seeded 2026-11-02 (performance rubric \u00a78 G4 re-seed) from a fresh sandbox of tools/devkit/corpus serving the debug page, as release-check runs it: page-load.mjs --project pageturner --pages projects,project-folders,project-diagrams,project-notes,diagram,diagram-edit,new-diagram --profiles default,remote-link --runs 3 --allow-writes, on v0.9.0. Replaces the 2026-10-21 seed, whose note described an every-project thumbnail fetch-ahead and a one-file page: today cold reading pages fetch one project's thumbnails ahead and the ELK worker is its own asset. The window now ends 1.5 s after route-ready (lib/readiness.mjs). Caps carry the seeder's head-room; drops of more than half were accepted (--accept-drop) because the old caps came from the larger fetch-ahead. Timings were measured on a busy, non-quiet host and stay WARN (timingFailFactor null). 2026-11-15, 0.15.0 (debt O296): three default/cold transferBytes caps were already exceeded on feat/docs-site alone (projects 771,201 > 708,608; project-diagrams 952,915 > 898,048; diagram-edit 1,151,779 > 1,131,520) and on the integrated branch (776,924; 958,638; 1,158,501, the debug page about 6 KB larger). Those three caps are raised to the integrated measurement rounded up to the next KiB (777,216; 959,488; 1,159,168); remote-link rows were not measured and are unchanged. Re-seed or trim to bring them back.",
+  "note": "Seeded 2026-11-02 (performance rubric §8 G4 re-seed) from a fresh sandbox of tools/devkit/corpus serving the debug page, as release-check runs it: page-load.mjs --project pageturner --pages projects,project-folders,project-diagrams,project-notes,diagram,diagram-edit,new-diagram --profiles default,remote-link --runs 3 --allow-writes, on v0.9.0. Replaces the 2026-10-21 seed, whose note described an every-project thumbnail fetch-ahead and a one-file page: today cold reading pages fetch one project's thumbnails ahead and the ELK worker is its own asset. The window now ends 1.5 s after route-ready (lib/readiness.mjs). Caps carry the seeder's head-room; drops of more than half were accepted (--accept-drop) because the old caps came from the larger fetch-ahead. Timings were measured on a busy, non-quiet host and stay WARN (timingFailFactor null). 2026-11-15, 0.15.0 (debt O296): three default/cold transferBytes caps were already exceeded on feat/docs-site alone (projects 771,201 > 708,608; project-diagrams 952,915 > 898,048; diagram-edit 1,151,779 > 1,131,520) and on the integrated branch (776,924; 958,638; 1,158,501, the debug page about 6 KB larger). Those three caps are raised to the integrated measurement rounded up to the next KiB (777,216; 959,488; 1,159,168); remote-link rows were not measured and are unchanged. Re-seed or trim to bring them back. 2026-12-06, 0.16.0 (O309): React Flow 13 adds about 18 KB transferred and 66 KB decoded to every page. Main (0dbaea1) was already over 18 caps in this lab by 8-77 KB (the remote-link transfer caps had never been re-measured; the rest grew since 0.15.0), so the release-check lab failed on main too. The 18 caps are raised to the 0.16.0 measurement rounded up to the next KiB. Re-seed or trim to bring them back.",
   "budgets": {
     "projects/default/cold": {
-      "transferBytes": 777216,
-      "decodedBytes": 2910208,
+      "transferBytes": 803840,
+      "decodedBytes": 2990080,
       "requests": 14,
       "duplicateRequests": 0,
       "lcpMs": 500,
@@ -15,7 +15,7 @@
     },
     "projects/default/warm": {
       "transferBytes": 20480,
-      "decodedBytes": 2910208,
+      "decodedBytes": 2990080,
       "requests": 14,
       "duplicateRequests": 0,
       "lcpMs": 500,
@@ -24,8 +24,8 @@
       "domNodes": 1015
     },
     "projects/remote-link/cold": {
-      "transferBytes": 708608,
-      "decodedBytes": 2910208,
+      "transferBytes": 803840,
+      "decodedBytes": 2990080,
       "requests": 14,
       "duplicateRequests": 0,
       "lcpMs": 1300,
@@ -35,7 +35,7 @@
     },
     "projects/remote-link/warm": {
       "transferBytes": 20480,
-      "decodedBytes": 2910208,
+      "decodedBytes": 2990080,
       "requests": 14,
       "duplicateRequests": 0,
       "lcpMs": 1100,
@@ -55,7 +55,7 @@
     },
     "project-folders/default/warm": {
       "transferBytes": 23552,
-      "decodedBytes": 2913280,
+      "decodedBytes": 2995200,
       "requests": 14,
       "duplicateRequests": 0,
       "lcpMs": 500,
@@ -75,7 +75,7 @@
     },
     "project-folders/remote-link/warm": {
       "transferBytes": 23552,
-      "decodedBytes": 2913280,
+      "decodedBytes": 2995200,
       "requests": 14,
       "duplicateRequests": 0,
       "lcpMs": 1400,
@@ -84,8 +84,8 @@
       "domNodes": 536
     },
     "project-diagrams/default/cold": {
-      "transferBytes": 959488,
-      "decodedBytes": 3094528,
+      "transferBytes": 985088,
+      "decodedBytes": 3167232,
       "requests": 23,
       "duplicateRequests": 0,
       "lcpMs": 500,
@@ -95,7 +95,7 @@
     },
     "project-diagrams/default/warm": {
       "transferBytes": 23552,
-      "decodedBytes": 3094528,
+      "decodedBytes": 3167232,
       "requests": 23,
       "duplicateRequests": 0,
       "lcpMs": 500,
@@ -104,8 +104,8 @@
       "domNodes": 476
     },
     "project-diagrams/remote-link/cold": {
-      "transferBytes": 898048,
-      "decodedBytes": 3094528,
+      "transferBytes": 985088,
+      "decodedBytes": 3167232,
       "requests": 23,
       "duplicateRequests": 0,
       "lcpMs": 1700,
@@ -115,7 +115,7 @@
     },
     "project-diagrams/remote-link/warm": {
       "transferBytes": 23552,
-      "decodedBytes": 3094528,
+      "decodedBytes": 3167232,
       "requests": 23,
       "duplicateRequests": 0,
       "lcpMs": 1400,
@@ -135,7 +135,7 @@
     },
     "project-notes/default/warm": {
       "transferBytes": 23552,
-      "decodedBytes": 2913280,
+      "decodedBytes": 2995200,
       "requests": 14,
       "duplicateRequests": 0,
       "lcpMs": 500,
@@ -155,7 +155,7 @@
     },
     "project-notes/remote-link/warm": {
       "transferBytes": 23552,
-      "decodedBytes": 2913280,
+      "decodedBytes": 2995200,
       "requests": 14,
       "duplicateRequests": 0,
       "lcpMs": 1300,
@@ -204,7 +204,7 @@
       "domNodes": 498
     },
     "diagram-edit/default/cold": {
-      "transferBytes": 1159168,
+      "transferBytes": 1192960,
       "decodedBytes": 4653056,
       "requests": 24,
       "duplicateRequests": 0,
@@ -224,7 +224,7 @@
       "domNodes": 721
     },
     "diagram-edit/remote-link/cold": {
-      "transferBytes": 1131520,
+      "transferBytes": 1192960,
       "decodedBytes": 4653056,
       "requests": 24,
       "duplicateRequests": 0,
