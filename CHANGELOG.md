@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.16.0 — 2026-12-06
+
+Archer moves its graph canvas to React Flow 13, and dragging an arrow's end onto a node changes only that end.
+
+### Changed
+
+- **The canvas ran on React Flow 12.** It now uses 13.0.3. Panning, the selection box, clicks on movable nodes, the grab cursor, the drawing order of a selected connection and the light and dark themes behave as before. Escape cancels a shape drag or an arrow being drawn. Fit on an empty drawing keeps the view, and a touch drag keeps going when shapes redraw. ([#23](https://github.com/ChrisSwanson/archer/pull/23), [#27](https://github.com/ChrisSwanson/archer/pull/27), [O292, O310–O312, O320](docs/known-failures.md))
+- **The page grew by about 25 KB compressed with React Flow 13.** Its size limits are raised to match. ([O309](docs/known-failures.md))
+- **Dependabot security updates were off, and GitHub Actions majors came bundled with minor updates.** Security fixes now open as soon as Dependabot can apply one, grouped per ecosystem, and every major gets its own PR. Updates are proposed on Mondays and merged as they come rather than held for a release.
+- **The release check failed on macOS file-watcher bursts in journeys it did not list.** The same burst on main and on this release is now allowed once in each journey where it was seen.
+- **The test and lint tools lagged their current versions.** Biome 2.6.9, `@types/react` 19.3.1 and jest-dom 8. ([#26](https://github.com/ChrisSwanson/archer/pull/26), [#28](https://github.com/ChrisSwanson/archer/pull/28))
+
+### Fixed
+
+- **Dragging an arrow's end onto another node's body added a second connection and moved the arrow's other end.** It now reattaches only the end you dragged, as dropping on the node's handle already did. ([O308](docs/known-failures.md))
+
+### Security
+
+- **`npm audit` reported DOMPurify (high) and cross-spawn (critical, Windows only).** Both are updated to fixed versions. Neither was reachable: the page contains no DOMPurify, the service uses its own stand-in, and cross-spawn is only in a part of the MCP SDK that Archer does not use, on a platform it does not support. ([advisories](docs/security/advisories.md))
+
 ## 0.15.5 — 2026-11-29
 
 Updates two dependencies with security advisories. Neither was reachable in Archer.
