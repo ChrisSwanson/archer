@@ -101,6 +101,21 @@ test("row 4 (D10, D16): Escape during a node drag puts the shape back and ends t
   await expect(page.locator(".authoring-statusline")).not.toContainText("Moved");
 });
 
+test("row 4 (D10): Escape while drawing an arrow from a shape's handle draws nothing (O320)", async ({ page }) => {
+  await openEditor(page);
+  const from = (await node(page, "a").locator(".react-flow__handle.source").boundingBox())!,
+    to = await boxOf(page, "c");
+  await expect(page.locator(".authoring-workspace .react-flow__edge")).toHaveCount(1);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  await settled(page);
+  await expect(page.locator(".authoring-workspace .react-flow__edge")).toHaveCount(1);
+});
+
 test("row 4 (D10, 2.5.2): releasing a dragged shape outside the drawing leaves it where it was", async ({ page }) => {
   await openEditor(page);
   // Measured against another shape: the drag pans the view as it nears the edge, so screen places shift.

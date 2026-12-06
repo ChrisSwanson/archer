@@ -1446,8 +1446,10 @@ function Workspace({
   const nodeDrag = useRef<{ id: string; cancelled: boolean; at: { x: number; y: number } | null } | null>(null);
   useEffect(() => {
     const down = (event: PointerEvent) => {
+      // A press on a connection handle (React Flow's `nodrag`) draws an arrow, not a shape drag: its Escape is the
+      // canvas's own, and a release sent here would finish the arrow instead of cancelling it.
       const shape =
-        event.button === 0 && event.target instanceof Element
+        event.button === 0 && event.target instanceof Element && !event.target.closest(".nodrag, .react-flow__handle")
           ? event.target.closest<HTMLElement>(".react-flow__node.draggable")
           : null;
       nodeDrag.current =
@@ -1475,7 +1477,9 @@ function Workspace({
       event.stopImmediatePropagation();
       drag.cancelled = true;
       const at = drag.at ?? { x: 0, y: 0 };
-      window.dispatchEvent(
+      // Sent from the element under the pointer, as a real release is: React Flow 13's drag end calls
+      // `contains(target)` on its node, which throws for `window` and leaves the drag running.
+      (document.elementFromPoint(at.x, at.y) ?? document.documentElement).dispatchEvent(
         new MouseEvent("mouseup", {
           bubbles: true,
           cancelable: true,
