@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createServer, type ViteDevServer } from "vite";
+import { settled } from "./support/settled";
 import type { AddressInfo } from "node:net";
 
 let server: ViteDevServer, origin: string;
@@ -12,6 +13,11 @@ test.afterAll(async () => {
   await server?.close();
 });
 const node = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
+/** The canvas fixture, opened and at rest (framed, camera idle). */
+async function openCanvas(page: Page, query = "") {
+  await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html${query}`);
+  await settled(page);
+}
 
 test("authoring supports real node drag, connection handle drag and direct label editing without changing layout", async ({
   page,
@@ -87,7 +93,7 @@ async function clickConnection(page: Page) {
 }
 
 test("selecting a connection keeps it on the same drawing layer", async ({ page }) => {
-  await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html`);
+  await openCanvas(page);
   const edge = page.locator('.react-flow__edge[data-id="e1"]');
   const layer = () => edge.evaluate((element) => getComputedStyle(element.closest("svg")!).zIndex);
   await expect(edge).toBeVisible();
@@ -98,7 +104,7 @@ test("selecting a connection keeps it on the same drawing layer", async ({ page 
 });
 
 test("one pixel on a movable node neither selects nor repositions it", async ({ page }) => {
-  await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html`);
+  await openCanvas(page);
   const client = node(page, "a");
   await expect(client).toHaveClass(/\bdraggable\b/);
   const box = (await client.boundingBox())!;
@@ -115,8 +121,7 @@ test("one pixel on a movable node neither selects nor repositions it", async ({ 
 });
 
 test("the first marquee movement selects the node it reaches", async ({ page }) => {
-  await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html`);
-  await expect(page.locator(".react-flow")).toHaveAttribute("data-framed", "true");
+  await openCanvas(page);
   // The lower node is clear of the auto-pan band along the top of the viewport.
   const serverNode = node(page, "b");
   const box = (await serverNode.boundingBox())!;
@@ -130,8 +135,7 @@ test("the first marquee movement selects the node it reaches", async ({ page }) 
 
 for (const gesture of ["Hand", "middle button", "Space"] as const) {
   test(`${gesture} pans by one pixel`, async ({ page }) => {
-    await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html`);
-    await expect(page.locator(".react-flow")).toHaveAttribute("data-framed", "true");
+    await openCanvas(page);
     if (gesture === "Hand") await page.getByRole("button", { name: "Hand mode", exact: true }).click();
     if (gesture === "Space") await page.keyboard.down("Space");
     const button = gesture === "middle button" ? "middle" : "left";
@@ -150,42 +154,29 @@ for (const gesture of ["Hand", "middle button", "Space"] as const) {
   });
 }
 
-for (const drop of ["body", "handle"] as const) {
-  test(`dragging the selected arrow's target to another node's ${drop} reattaches it once`, async ({ page }) => {
-    await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html?reconnect=1`);
-    await expect(page.locator(".react-flow")).toHaveAttribute("data-framed", "true");
+for (const { end, drop } of [
+  { end: "target", drop: "body" },
+  { end: "target", drop: "handle" },
+  { end: "source", drop: "body" },
+] as const) {
+  test(`dragging the selected arrow's ${end} to another node's ${drop} reattaches it once`, async ({ page }) => {
+    await openCanvas(page, "?reconnect=1");
     await clickConnection(page);
-    const end = page.locator(".react-flow__edge.selected .react-flow__edgeupdater-target");
     const target = node(page, "c");
-    const from = (await end.boundingBox())!;
+    const from = (await page.locator(`.react-flow__edge.selected .react-flow__edgeupdater-${end}`).boundingBox())!;
     const to = (await (drop === "body" ? target : target.locator(".react-flow__handle.target").first()).boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
     await page.mouse.up();
     await expect(page.getByTestId("events")).toHaveText(
-      JSON.stringify([{ kind: "reconnect", id: "e1", end: "target", target: "c" }]),
+      JSON.stringify([{ kind: "reconnect", id: "e1", end, target: "c" }]),
     );
   });
 }
 
-test("dragging the selected arrow's source to another node's body reattaches it once", async ({ page }) => {
-  await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html?reconnect=1`);
-  await expect(page.locator(".react-flow")).toHaveAttribute("data-framed", "true");
-  await clickConnection(page);
-  const from = (await page.locator(".react-flow__edge.selected .react-flow__edgeupdater-source").boundingBox())!;
-  const to = (await node(page, "c").boundingBox())!;
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
-  await page.mouse.up();
-  await expect(page.getByTestId("events")).toHaveText(
-    JSON.stringify([{ kind: "reconnect", id: "e1", end: "source", target: "c" }]),
-  );
-});
-
 test("a movable node shows the grab cursor and changes to grabbing during a drag", async ({ page }) => {
-  await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html`);
+  await openCanvas(page);
   const target = node(page, "b");
   await expect(target).toHaveCSS("cursor", "grab");
   await target.hover();
@@ -197,8 +188,7 @@ test("a movable node shows the grab cursor and changes to grabbing during a drag
 });
 
 test("after panning, a one-pixel left movement on the pane still places the box", async ({ page }) => {
-  await page.goto(`${origin}/tests/browser-ts/fixtures/authoring-canvas.html`);
-  await expect(page.locator(".react-flow")).toHaveAttribute("data-framed", "true");
+  await openCanvas(page);
   await page.getByRole("button", { name: "Place box" }).click();
   const pane = (await page.locator(".react-flow__pane").boundingBox())!;
   const x = Math.round(pane.x + 120);

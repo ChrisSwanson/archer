@@ -1446,10 +1446,10 @@ function Workspace({
   const nodeDrag = useRef<{ id: string; cancelled: boolean; at: { x: number; y: number } | null } | null>(null);
   useEffect(() => {
     const down = (event: PointerEvent) => {
-      // A press on a connection handle (React Flow's `nodrag`) draws an arrow, not a shape drag: its Escape is the
-      // canvas's own, and a release sent here would finish the arrow instead of cancelling it.
+      // A press on a connection handle (React Flow marks every handle `nodrag`) draws an arrow, not a shape drag: its
+      // Escape is the canvas's own, and a release sent here would finish the arrow instead of cancelling it.
       const shape =
-        event.button === 0 && event.target instanceof Element && !event.target.closest(".nodrag, .react-flow__handle")
+        event.button === 0 && event.target instanceof Element && !event.target.closest(".nodrag")
           ? event.target.closest<HTMLElement>(".react-flow__node.draggable")
           : null;
       nodeDrag.current =

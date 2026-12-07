@@ -819,8 +819,8 @@ function useFraming(options: {
   const frame = useCallback(
     (next: NonNullable<Following>): void => {
       const current = latest.current;
-      const { width, height } = store.viewportStore.getState();
-      const canvas = { width, height };
+      const size = store.viewportStore.getState();
+      const canvas = { width: size.width, height: size.height };
       const { domNode } = store.optionsStore.getState();
       if (canvas.width === 0 || canvas.height === 0) {
         return;
@@ -1523,7 +1523,10 @@ function Flow(props: {
       const primaryMouse = event.pointerType === "mouse" && event.button === 0;
       const marquee =
         event.pointerType !== "touch" && event.button === 0 && target?.closest(".react-flow__pane.selection");
-      setPaneDragThreshold(marquee ? 1 : 0);
+      // A left press on a shape or a connection never pans or draws a marquee: leave the threshold (a prop) alone,
+      // so the usual click-a-shape-then-marquee rhythm does not re-render the canvas twice.
+      if (event.button !== 0 || !target?.closest(".react-flow__node, .react-flow__edge"))
+        setPaneDragThreshold(marquee ? 1 : 0);
       nodePress.current =
         primaryMouse && target?.closest(".react-flow__node.draggable") && !target.closest(".nodrag")
           ? { x: event.clientX, y: event.clientY, moved: false }
