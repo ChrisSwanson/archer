@@ -26,14 +26,14 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@resvg/resvg-wasm": "2.6.2",
     "dompurify": "3.5.1",
-    "elkjs": "0.12.1",
+    "elkjs": "0.12.2",
     "markdown-it": "15.0.3",
-    "mermaid": "12.3.0",
+    "mermaid": "12.4.0",
     "parse5": "8.1.1"
   },
   "devDependencies": {
     "@types/markdown-it": "14.2.0",
-    "@types/node": "22.20.5",
+    "@types/node": "22.20.7",
     "esbuild": "0.28.2",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
