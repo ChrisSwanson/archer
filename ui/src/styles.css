@@ -772,6 +772,9 @@ body {
   transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
+/* Let React Flow show grab and grabbing on movable nodes in its xyflow layer. */
+.archer-node.draggable { cursor: revert-layer; }
+
 /* Above the diamond's own painted square, which is a sibling. */
 .archer-node-text {
   position: relative;

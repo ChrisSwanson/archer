@@ -632,9 +632,8 @@ export function useStageGestures(stage: Stage, options: StageGestureOptions): St
    * This used to dispatch the one clicked id unconditionally, which is what
    * made additive selection unreachable: the canvas is redrawn from this
    * value, so a plain replace overwrote anything a modifier had achieved.
-   * React Flow cannot own the decision either -- the flow is controlled and
-   * passes no `onNodesChange`, so its store drops every selection change it
-   * makes (`triggerNodeChanges`) and reports nothing while Shift is held.
+   * Archer owns the controlled selection. Its node change handler reads only
+   * position changes, so Shift travels with the click to this reducer.
    */
   const handleNodeClick = useCallback(
     (nodeId: string, additive: boolean) => {

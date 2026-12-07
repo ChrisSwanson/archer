@@ -32,8 +32,9 @@ import {
   type ReactFlowInstance,
   type Viewport,
   useReactFlow,
-  useStore,
-  useStoreApi,
+  useOptionsStore,
+  useReactFlowStoreApi,
+  useViewportStore,
   useUpdateNodeInternals,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -507,7 +508,7 @@ function ElkEdge(props: {
   // The line as drawn: the curve, where there is one, so ends, packets and numbers ride what the reader sees.
   const drawn: readonly Pt[] = curve?.samples ?? route;
   const markerId = useId();
-  const zoom = useStore((state) => state.transform[2]);
+  const zoom = useViewportStore((state) => state.transform[2]);
   const { start, end } = routeArrowWidths(
     drawn,
     ends,
@@ -800,12 +801,12 @@ function useFraming(options: {
   const { setViewport } = useReactFlow();
   // Whether the drawing has been framed once: until then a Fit key is queued (V7), since the opening framing would undo it.
   const [framed, setFramed] = useState(false);
-  const store = useStoreApi();
+  const store = useReactFlowStoreApi();
   // Subscribed to, not just read: these are what re-run the effect below.
-  const width = useStore((state) => state.width);
-  const height = useStore((state) => state.height);
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
   // `setViewport` is a no-op until React Flow's pan/zoom instance exists.
-  const ready = useStore((state) => state.panZoom !== null);
+  const ready = useOptionsStore((state) => state.panZoom !== null);
 
   // Read through a ref so that a new layout or focus set does not, by itself,
   // re-run the effect and re-frame: only the three triggers above may.
@@ -818,7 +819,9 @@ function useFraming(options: {
   const frame = useCallback(
     (next: NonNullable<Following>): void => {
       const current = latest.current;
-      const canvas = { width: store.getState().width, height: store.getState().height };
+      const size = store.viewportStore.getState();
+      const canvas = { width: size.width, height: size.height };
+      const { domNode } = store.optionsStore.getState();
       if (canvas.width === 0 || canvas.height === 0) {
         return;
       }
@@ -843,13 +846,10 @@ function useFraming(options: {
       const showsAll = focused === null && showsEverything(next.zooms);
       const { frame: viewport, overflow } = frameClearOfChrome<Frame>({
         base: withHeading(fitPadding(canvas, current.reserveLegend), current.layout.heading),
-        controls: measureChrome(
-          store.getState().domNode,
-          store.getState().domNode?.querySelector(".react-flow__controls") ?? null,
-        ),
-        floating: measureFloating(store.getState().domNode),
+        controls: measureChrome(domNode, domNode?.querySelector(".react-flow__controls") ?? null),
+        floating: measureFloating(domNode),
         canvas,
-        notice: measureNotice(store.getState().domNode ?? null),
+        notice: measureNotice(domNode),
         frameWith: (padding) => frameViewport(bounds, canvas, padding, next.zooms, entry),
         // Counted in nodes, both ways: they are what a graph has more of. A
         // fit on the host's focus leaves the rest off screen on purpose.
@@ -948,7 +948,7 @@ export type MarqueeChange = (nodeIds: readonly string[], edgeIds: readonly strin
  * page no longer listens to `onSelectionChange` at all.
  */
 function useMarqueeContents(onChange: MarqueeChange | undefined): void {
-  const store = useStoreApi();
+  const store = useReactFlowStoreApi();
   const { getIntersectingNodes } = useReactFlow();
   const latest = useRef(onChange);
   latest.current = onChange;
@@ -958,18 +958,18 @@ function useMarqueeContents(onChange: MarqueeChange | undefined): void {
     // marquee reports afresh -- the pane's own memory of the last rectangle
     // outlives the drag, and an identical second marquee changed nothing.
     let reported: string | null = null;
-    return store.subscribe((state, previous) => {
+    return store.selectionStore.subscribe((state, previous) => {
       const rect = state.userSelectionRect;
       if (rect === previous.userSelectionRect) {
         return;
       }
       // The press alone places a rectangle of no size; the drag starts when
-      // the pane first commits one, which is when it sets this flag.
-      if (rect === null || !state.userSelectionActive) {
+      // the pane updates that initial rectangle. The active flag is written to another store afterwards.
+      if (rect === null || previous.userSelectionRect === null) {
         reported = null;
         return;
       }
-      const [x, y, zoom] = state.transform;
+      const [x, y, zoom] = store.viewportStore.getState().transform;
       const area = {
         x: (rect.x - x) / zoom,
         y: (rect.y - y) / zoom,
@@ -1001,7 +1001,7 @@ function useMarqueeContents(onChange: MarqueeChange | undefined): void {
         nodeIds,
         edgesAmong(
           nodeIds,
-          state.edges.filter((edge) => edge.selectable !== false),
+          store.edgesStore.getState().edges.filter((edge) => edge.selectable !== false),
         ),
       );
     });
@@ -1017,8 +1017,10 @@ function useMarqueeContents(onChange: MarqueeChange | undefined): void {
  */
 function ZoomButtons(props: { onUserZoom: () => void }): JSX.Element {
   const { zoomIn, zoomOut } = useReactFlow();
-  const atMax = useStore((state) => state.transform[2] >= state.maxZoom);
-  const atMin = useStore((state) => state.transform[2] <= state.minZoom);
+  const min = useOptionsStore((state) => state.minZoom);
+  const max = useOptionsStore((state) => state.maxZoom);
+  const atMax = useViewportStore((state) => state.transform[2] >= max);
+  const atMin = useViewportStore((state) => state.transform[2] <= min);
   return (
     <>
       <ControlButton
@@ -1105,7 +1107,11 @@ function Flow(props: {
   const instance = useRef<Pick<ReactFlowInstance, "screenToFlowPosition"> | null>(null);
   const refusedGroupedDrag = useRef<string | null>(null);
   // While a connection (or an arrow's end) is being dragged: the node under the pointer is the drop target, shown with an outline.
-  const connecting = useRef(false);
+  const connecting = useRef<"new" | "reconnect" | null>(null);
+  // Set by onReconnectStart, which React Flow 13 calls synchronously just before onConnectStart for the
+  // same press, and consumed there. Each press decides its own kind, so a gesture whose end never
+  // arrived (focus lost mid-drag) cannot make the next plain connection count as a reconnect.
+  const reconnectStarting = useRef(false);
   const dropTarget = useRef<HTMLElement | null>(null);
   const markDropTarget = (element: HTMLElement | null): void => {
     if (dropTarget.current === element) return;
@@ -1143,7 +1149,8 @@ function Flow(props: {
   // Mirrors `connecting` for the stylesheet: every node shows its handles during the drag.
   const [connectDrag, setConnectDrag] = useState(false);
   const startConnecting = (fromId: string | null | undefined): void => {
-    connecting.current = true;
+    connecting.current = reconnectStarting.current ? "reconnect" : "new";
+    reconnectStarting.current = false;
     setConnectDrag(true);
     const move = (event: globalThis.PointerEvent) => {
       const at = nodeAt(event);
@@ -1193,6 +1200,9 @@ function Flow(props: {
   // biome-ignore lint/correctness/useHookAtTopLevel: __ARCHER_DEBUG__ is a build-time constant (vite define), so the hook order never changes within a build.
   if (__ARCHER_DEBUG__) usePointerHandCheck("graph canvas", editing || relabeling, pointerMode);
   const mounted = useRef(false);
+  // Version 12 panned on the first movement but gave a marquee one pixel of click tolerance.
+  const [paneDragThreshold, setPaneDragThreshold] = useState(1);
+  const nodePress = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const mousePan = useRef(false);
   const cancelledMousePan = useRef(false);
   /** Where a gesture began, until it has moved the camera (`movedFrom`). */
@@ -1508,6 +1518,29 @@ function Flow(props: {
         props.authoring.flowPosition.current = (point) => flow.screenToFlowPosition(point);
       markInteractive();
     },
+    onPointerDownCapture: (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const primaryMouse = event.pointerType === "mouse" && event.button === 0;
+      const marquee =
+        event.pointerType !== "touch" && event.button === 0 && target?.closest(".react-flow__pane.selection");
+      // A left press on a shape or a connection never pans or draws a marquee: leave the threshold (a prop) alone,
+      // so the usual click-a-shape-then-marquee rhythm does not re-render the canvas twice.
+      if (event.button !== 0 || !target?.closest(".react-flow__node, .react-flow__edge"))
+        setPaneDragThreshold(marquee ? 1 : 0);
+      nodePress.current =
+        primaryMouse && target?.closest(".react-flow__node.draggable") && !target.closest(".nodrag")
+          ? { x: event.clientX, y: event.clientY, moved: false }
+          : null;
+    },
+    onPointerMoveCapture: (event) => {
+      const press = nodePress.current;
+      if (press && event.buttons === 1 && (press.x !== event.clientX || press.y !== event.clientY)) press.moved = true;
+    },
+    onClickCapture: (event) => {
+      // Version 12 suppressed a movable node's mouse click even below its one-pixel drag threshold.
+      if (event.detail > 0 && nodePress.current?.moved) event.stopPropagation();
+      nodePress.current = null;
+    },
     onMouseDownCapture: (event) => {
       const target = event.target;
       if (
@@ -1518,17 +1551,16 @@ function Flow(props: {
         mousePan.current = true;
       }
     },
-    onReconnectStart: () => startConnecting(null),
-    onReconnectEnd: (event, edge, handleType, state) => {
-      connecting.current = false;
-      const cancelled = connectCancelled.current;
-      markDropTarget(null);
-      if (!editing || hand || cancelled || state.isValid === true) return;
-      // Dropped on a shape's body rather than its small handle: reattach to that shape.
+    // React Flow also calls onConnectStart/End for a reconnect. Share drag tracking,
+    // but leave its body drop to onReconnectEnd, which knows the original edge.
+    onReconnectStart: () => {
+      reconnectStarting.current = true;
+    },
+    onReconnectEnd: (event, edge, fixedHandle, state) => {
+      if (!editing || hand || connectCancelled.current || state.isValid === true) return;
+      const movedEnd = fixedHandle === "source" ? "target" : "source";
       const id = dropTargetAt(event);
-      if (!id) return;
-      if (handleType === "source" && id !== edge.source) props.authoring?.onEdgeRetarget?.(edge.id, "source", id);
-      else if (handleType === "target" && id !== edge.target) props.authoring?.onEdgeRetarget?.(edge.id, "target", id);
+      if (id && id !== edge[movedEnd]) props.authoring?.onEdgeRetarget?.(edge.id, movedEnd, id);
     },
     onReconnect: (oldEdge, connection) => {
       if (!editing || hand || connectCancelled.current) return;
@@ -1540,19 +1572,12 @@ function Flow(props: {
     onNodesChange: (changes) => {
       if (!editing || hand) return;
       const eligible = new Set(nodes.filter((node) => node.draggable).map((node) => node.id));
-      const positions = changes.filter(
-        (change) => change.type === "position" && change.position && eligible.has(change.id),
-      );
+      const positions = changes.getByType("position").filter((change) => eligible.has(change.id));
       if (positions.length)
         setDragPositions((previous) => {
           const next = { ...previous };
           for (const change of positions)
-            if (
-              change.type === "position" &&
-              change.position &&
-              Number.isFinite(change.position.x) &&
-              Number.isFinite(change.position.y)
-            )
+            if (change.position && Number.isFinite(change.position.x) && Number.isFinite(change.position.y))
               next[change.id] = change.position;
           return next;
         });
@@ -1574,10 +1599,11 @@ function Flow(props: {
         props.authoring?.onConnect?.(connection.source, connection.target);
     },
     onConnectEnd: (event, state) => {
-      connecting.current = false;
-      const cancelled = connectCancelled.current;
+      const reconnecting = connecting.current === "reconnect";
+      connecting.current = null;
       markDropTarget(null);
-      if (!editing || hand || cancelled || state.isValid === true || !state.fromNode) return;
+      if (reconnecting || !editing || hand || connectCancelled.current || state.isValid === true || !state.fromNode)
+        return;
       // Dropped anywhere on another shape, not only on its handle: connect to it.
       const id = dropTargetAt(event);
       if (!id || id === state.fromNode.id) return;
@@ -1701,8 +1727,14 @@ function Flow(props: {
             .filter(Boolean)
             .join(" ") || undefined
         }
+        // Keep Archer's attached-edge layers and hit-test tie order when a connection is selected.
+        elevateEdgesOnSelect={false}
+        paneDragThreshold={paneDragThreshold}
         panOnDrag={hand ? true : CANVAS_NAVIGATION.panOnDrag}
         selectionOnDrag={!hand}
+        onPointerDownCapture={stable.onPointerDownCapture}
+        onPointerMoveCapture={stable.onPointerMoveCapture}
+        onClickCapture={stable.onClickCapture}
         onMouseDownCapture={stable.onMouseDownCapture}
         selectionMode={SelectionMode.Partial}
         nodesConnectable={editing && !hand}
@@ -1735,7 +1767,7 @@ function Flow(props: {
          *
          * React Flow's node focusability brings its own Enter/Space binding, and
          * that binding writes into the store this controlled flow drops changes
-         * from (`triggerNodeChanges`) -- so it announces a selection gesture
+         * from (`emitNodeChanges`) -- so it announces a selection gesture
          * that does not select, and where it does land it puts React Flow's
          * store and the `nodes` prop into the sync ping-pong recorded on
          * `App.handleMarqueeChange`. Traversal and activation are therefore
@@ -1765,10 +1797,8 @@ function Flow(props: {
          * Clicks carry their own modifier state, so additive selection is
          * resolved HERE rather than left to React Flow.
          *
-         * React Flow cannot do it in this canvas: the flow is controlled (a
-         * `nodes` prop, no `onNodesChange`), and `triggerNodeChanges` drops every
-         * change in that configuration -- so with Shift held its store reports
-         * nothing at all. `event.shiftKey` on the click is the reliable signal,
+         * The controlled nodes accept position changes only. Archer's selection
+         * reducer handles Shift-click. `event.shiftKey` on the click is the reliable signal,
          * and it needs no keydown to have been observed first.
          */
         onNodeClick={stable.onNodeClick}
@@ -1794,7 +1824,7 @@ function Flow(props: {
          */
         minZoom={zoomFloor}
         maxZoom={CANVAS_MAX_ZOOM}
-        colorMode={colorMode}
+        forceColorMode={colorMode}
         aria-label={CANVAS_ARIA_LABEL}
       >
         <StoreHandle into={flowStore} />
@@ -2023,11 +2053,11 @@ function coveredFocus(target: EventTarget, surface: HTMLElement | null): boolean
  */
 function NestToggleReveal(props: { onMoved: () => void }): null {
   const { setViewport } = useReactFlow();
-  const store = useStoreApi();
+  const store = useReactFlowStoreApi();
   const reduced = useBrowserReducedMotion();
   const latest = useRef({ reduced, onMoved: props.onMoved });
   latest.current = { reduced, onMoved: props.onMoved };
-  const domNode = useStore((state) => state.domNode);
+  const domNode = useOptionsStore((state) => state.domNode);
   useEffect(() => {
     if (!(domNode instanceof HTMLElement)) return;
     const onFocus = (event: globalThis.FocusEvent): void => {
@@ -2054,7 +2084,7 @@ function NestToggleReveal(props: { onMoved: () => void }): null {
         covered,
       );
       if (shift === null) return;
-      const [tx, ty, zoom] = store.getState().transform;
+      const [tx, ty, zoom] = store.viewportStore.getState().transform;
       const jump = latest.current.reduced || underInertingCover(box);
       void setViewport({ x: tx + shift.dx, y: ty + shift.dy, zoom }, jump ? undefined : { duration: 200 });
       latest.current.onMoved();
@@ -2075,7 +2105,7 @@ const REVEAL_WAIT_FRAMES = 10;
  */
 function RevealCamera(props: { layout: LayoutResult; request: RevealRequest | null; onMoved: () => void }): null {
   const { setCenter, setViewport } = useReactFlow();
-  const store = useStoreApi();
+  const store = useReactFlowStoreApi();
   const reduced = useBrowserReducedMotion();
   const { layout, request, onMoved } = props;
   useEffect(() => {
@@ -2086,7 +2116,8 @@ function RevealCamera(props: { layout: LayoutResult; request: RevealRequest | nu
     let waited = 0;
     let lastFree: Box | null = null;
     const reveal = (): void => {
-      const { transform, domNode } = store.getState();
+      const { transform } = store.viewportStore.getState();
+      const { domNode } = store.optionsStore.getState();
       const [tx, ty, zoom] = transform;
       if (!(domNode instanceof HTMLElement)) return;
       const rect = domNode.getBoundingClientRect();
@@ -2123,7 +2154,8 @@ function RevealCamera(props: { layout: LayoutResult; request: RevealRequest | nu
       void setViewport({ x: tx + shift.dx, y: ty + shift.dy, zoom }, jump ? undefined : { duration: 200 });
       onMoved();
     };
-    const { width, height, transform, domNode } = store.getState();
+    const { width, height, transform } = store.viewportStore.getState();
+    const { domNode } = store.optionsStore.getState();
     const [tx, ty, zoom] = transform;
     if (domNode instanceof HTMLElement && typeof document.elementFromPoint === "function") {
       reveal();
@@ -2150,11 +2182,11 @@ const FOLLOW_CHROME = ".react-flow__controls, .archer-chat-fab";
  */
 function FollowCamera(props: { layout: LayoutResult; walkCamera: WalkCamera; onMoved: () => void }): null {
   const { setViewport } = useReactFlow();
-  const store = useStoreApi();
+  const store = useReactFlowStoreApi();
   const reduced = useBrowserReducedMotion();
-  const ready = useStore((state) => state.panZoom !== null);
-  const width = useStore((state) => state.width);
-  const height = useStore((state) => state.height);
+  const ready = useOptionsStore((state) => state.panZoom !== null);
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
   const applied = useRef<string | null>(null);
   const { layout, onMoved } = props;
   const { request } = props.walkCamera;
@@ -2173,7 +2205,7 @@ function FollowCamera(props: { layout: LayoutResult; walkCamera: WalkCamera; onM
     );
     // On a phone the walkthrough's sheet lies over the bottom of the canvas, and the toolbar rides as a row just
     // above it (stage-dock.css): frame in what the two leave.
-    const dom = store.getState().domNode;
+    const dom = store.optionsStore.getState().domNode;
     const own = dom?.getBoundingClientRect();
     const sheet = dom?.ownerDocument.querySelector(".archer-dock-sheet")?.getBoundingClientRect();
     const bar = dom?.querySelector(".react-flow__controls")?.getBoundingClientRect();
@@ -2194,7 +2226,7 @@ function FollowCamera(props: { layout: LayoutResult; walkCamera: WalkCamera; onM
         [...(dom?.ownerDocument.querySelectorAll(FOLLOW_CHROME) ?? [])].map((piece) => piece.getBoundingClientRect()),
       ),
       readable: readingOf(layout).min,
-      min: store.getState().minZoom,
+      min: store.optionsStore.getState().minZoom,
     });
     if (frame === null) return;
     applied.current = at;
@@ -2215,7 +2247,9 @@ function useLentCamera(
   onMoved: (view: { x: number; y: number; zoom: number }) => void,
 ): void {
   const { getViewport, setViewport } = useReactFlow();
-  const framed = useStore((state) => state.panZoom !== null && state.width > 0 && state.height > 0);
+  const ready = useOptionsStore((state) => state.panZoom !== null);
+  const sized = useViewportStore((state) => state.width > 0 && state.height > 0);
+  const framed = ready && sized;
   useEffect(() => {
     if (handle === undefined || !framed) return;
     const own: CameraHandle = {
@@ -2247,7 +2281,7 @@ function NestCamera(props: {
   onMoved: () => void;
 }): null {
   const { setViewport } = useReactFlow();
-  const store = useStoreApi();
+  const store = useReactFlowStoreApi();
   useEffect(() => {
     const anchor = props.anchor.current;
     if (anchor === null) return;
@@ -2256,7 +2290,8 @@ function NestCamera(props: {
       props.layout.nodes.some((node) => node.folded?.groupId === anchor.groupId);
     if (!known) return;
     props.anchor.current = null;
-    const { width, height, transform, domNode } = store.getState();
+    const { width, height, transform } = store.viewportStore.getState();
+    const { domNode } = store.optionsStore.getState();
     const pressed = {
       ...cameraAfterPress({
         layout: props.layout,
@@ -2316,6 +2351,9 @@ function insideOf(frame: Box, boxes: readonly Box[]): Box[] {
 type FlowHandlers<N extends Node, E extends Edge> = Pick<
   ReactFlowProps<N, E>,
   | "onInit"
+  | "onPointerDownCapture"
+  | "onPointerMoveCapture"
+  | "onClickCapture"
   | "onMouseDownCapture"
   | "onReconnectStart"
   | "onReconnectEnd"
@@ -2367,7 +2405,7 @@ function useLatestHandlers<T extends object>(handlers: T): Required<T> {
   return stable;
 }
 
-type FlowStore = ReturnType<typeof useStoreApi>;
+type FlowStore = ReturnType<typeof useReactFlowStoreApi>["nodesStore"];
 
 /**
  * Re-measures every node's handles when editing turns on or off or the direction changes: handles are
@@ -2376,7 +2414,7 @@ type FlowStore = ReturnType<typeof useStoreApi>;
  * editor briefly disabled the canvas (r2-K profile: 0.5 s for one move on flow-large).
  */
 function RemeasureHandles(props: { enabled: boolean; direction: string }): null {
-  const store = useStoreApi();
+  const store = useReactFlowStoreApi();
   const updateInternals = useUpdateNodeInternals();
   const first = useRef(true);
   useEffect(() => {
@@ -2385,14 +2423,14 @@ function RemeasureHandles(props: { enabled: boolean; direction: string }): null 
       first.current = false;
       if (!props.enabled) return;
     }
-    updateInternals([...store.getState().nodeLookup.keys()]);
+    updateInternals([...store.nodesStore.getState().nodeLookup.keys()]);
   }, [props.enabled, props.direction, store, updateInternals]);
   return null;
 }
 
 /** Hands `Flow` (which renders the provider, so cannot call its hooks) React Flow's store. */
 function StoreHandle(props: { into: { current: FlowStore | null } }): null {
-  props.into.current = useStoreApi();
+  props.into.current = useReactFlowStoreApi().nodesStore;
   return null;
 }
 
@@ -2402,20 +2440,19 @@ function StoreHandle(props: { into: { current: FlowStore | null } }): null {
  * R5-03). Written from a store subscription, so a pan or zoom re-renders nothing.
  */
 function ZoomVar(): null {
-  const store = useStoreApi();
+  const { viewportStore } = useReactFlowStoreApi();
+  const node = useOptionsStore((state) => state.domNode);
   useLayoutEffect(() => {
     let zoom = Number.NaN;
-    let node: HTMLElement | null = null;
     const write = (): void => {
-      const state = store.getState();
-      if (state.transform[2] === zoom && state.domNode === node) return;
-      zoom = state.transform[2];
-      node = state.domNode;
+      const next = viewportStore.getState().transform[2];
+      if (next === zoom) return;
+      zoom = next;
       node?.style.setProperty("--archer-canvas-zoom", String(zoom));
     };
     write();
-    return store.subscribe(write);
-  }, [store]);
+    return viewportStore.subscribe(write);
+  }, [viewportStore, node]);
   return null;
 }
 
@@ -2468,9 +2505,9 @@ function CanvasChrome(props: {
   useLentCamera(props.cameraHandle, fitOpening, props.onCameraMoved);
   // Whether the opening framing has been made, on the flow's element beside `data-camera`: together they say the
   // drawing is laid out, framed and at rest.
-  const flowStore = useStoreApi();
+  const flowStore = useReactFlowStoreApi();
   useLayoutEffect(() => {
-    flowStore.getState().domNode?.setAttribute("data-framed", String(framed));
+    flowStore.optionsStore.getState().domNode?.setAttribute("data-framed", String(framed));
   }, [framed, flowStore]);
 
   // Fit view and `1` show all of it, as the cue's Show all does (AM-R1-02).

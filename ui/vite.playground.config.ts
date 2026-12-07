@@ -63,7 +63,11 @@ export function playgroundBuildConfig(outDir: string, options: { fontsUrl: strin
       manifest: true,
       // Fonts are shared files; nothing else is worth a data URI beside cacheable chunks.
       assetsInlineLimit: 0,
-      rolldownOptions: { input: source("./playground.html") },
+      rolldownOptions: {
+        input: source("./playground.html"),
+        // Both canvas views share React Flow's gesture engine. Cache it separately to keep each chunk within budget.
+        output: { codeSplitting: { groups: [{ name: "xyflow-system", test: /\/node_modules\/@xyflow\/system\// }] } },
+      },
     },
     worker: {
       rolldownOptions: { output: { entryFileNames: `${PAGE_ASSETS_DIR}/[name]-[hash].js` } },

@@ -48,7 +48,28 @@
       "run": "^smoke-a-flow-existing$",
       "max": 2,
       "kind": "false-positive",
-      "reason": "macOS's watcher (FSEvents) reports about four events per atomic rewrite (the temp file made, written and renamed over the target) where Linux's inotify reports about two, and smoke-a-flow-existing commits edits at machine speed, so a burst passes 50 file events in 1 s on a Mac (1 of 3 isolated runs, 2026-11-11; never on Linux CI). The detector itself is right for a real storm (a write loop), which far exceeds max 2 or appears in other runs; that every rewrite is reported once is judged by ts/test/service/watch.test.ts."
+      "reason": "macOS's watcher (FSEvents) reports about four events per atomic rewrite (the temp file made, written and renamed over the target) where Linux's inotify reports about two, and the smoke journeys commit edits at machine speed, so a burst passes 50 file events in 1 s on a Mac. Never on Linux CI. The detector itself is right for a real storm (a write loop), which repeats or appears in another run; that every rewrite is reported once is judged by ts/test/service/watch.test.ts. Seen: 1 of 3 isolated runs, 2026-11-11; once on 0.16.0, 2026-12-06."
+    },
+    {
+      "code": "svc.watch-storm",
+      "run": "^smoke-a-flow-awkward$",
+      "max": 1,
+      "kind": "false-positive",
+      "reason": "macOS's watcher (FSEvents) reports about four events per atomic rewrite (the temp file made, written and renamed over the target) where Linux's inotify reports about two, and the smoke journeys commit edits at machine speed, so a burst passes 50 file events in 1 s on a Mac. Never on Linux CI. The detector itself is right for a real storm (a write loop), which repeats or appears in another run; that every rewrite is reported once is judged by ts/test/service/watch.test.ts. Seen: once on main 0dbaea1, 2026-12-06."
+    },
+    {
+      "code": "svc.watch-storm",
+      "run": "^smoke-b-crlf$",
+      "max": 1,
+      "kind": "false-positive",
+      "reason": "macOS's watcher (FSEvents) reports about four events per atomic rewrite (the temp file made, written and renamed over the target) where Linux's inotify reports about two, and the smoke journeys commit edits at machine speed, so a burst passes 50 file events in 1 s on a Mac. Never on Linux CI. The detector itself is right for a real storm (a write loop), which repeats or appears in another run; that every rewrite is reported once is judged by ts/test/service/watch.test.ts. Seen: once on main 0dbaea1, 2026-12-06."
+    },
+    {
+      "code": "svc.watch-storm",
+      "run": "^smoke-b-seq-notes-frag$",
+      "max": 1,
+      "kind": "false-positive",
+      "reason": "macOS's watcher (FSEvents) reports about four events per atomic rewrite (the temp file made, written and renamed over the target) where Linux's inotify reports about two, and the smoke journeys commit edits at machine speed, so a burst passes 50 file events in 1 s on a Mac. Never on Linux CI. The detector itself is right for a real storm (a write loop), which repeats or appears in another run; that every rewrite is reported once is judged by ts/test/service/watch.test.ts. Seen: once on 0.16.0, 2026-12-06."
     }
   ]
 }

@@ -15,6 +15,15 @@ Semantic versions: a patch for fixes, a minor for new behaviour. A separate PR o
 something must be on main first, it needs its own decision or must be revertible on its own, or it
 would mix a release with unrelated work.
 
+**Dependabot** (`.github/dependabot.yml`) runs weekly: one PR per ecosystem for patch and minor
+updates, one PR per major, and a `security` PR when an alert has a fix Dependabot can apply. Merge them through
+their own PRs as they come, so a fix is not left waiting for a release, or fold them into the release
+in progress and close them with "Included in #N". A merge to main publishes the docs site (Pages)
+but not the Archer package, which waits for a tag: the next release's CHANGELOG covers what merged
+since the last tag (`git log vX.Y.Z..HEAD`). A security fix that reaches the shipped package gets its
+own patch release. A major that needs a migration gets its own release (React Flow 13 was 0.16.0),
+and a held update gets a dated `ignore` rule with its reason.
+
 Batching is commits on one branch cut from main. **Stacking** (a branch on another unmerged branch)
 is out: releases built on unmerged ones once grew a PR to 700+ commits that every review and every
 rebase had to recompute. Start the next release once the previous PR has merged; if it must start

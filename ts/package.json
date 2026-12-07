@@ -1,6 +1,6 @@
 {
   "name": "archer",
-  "version": "0.15.5",
+  "version": "0.16.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "Archer in TypeScript: agent-authored Mermaid diagrams as a shared visual layer between a person and their agents",
@@ -25,7 +25,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@resvg/resvg-wasm": "2.6.2",
-    "dompurify": "3.4.18",
+    "dompurify": "3.5.1",
     "elkjs": "0.12.1",
     "markdown-it": "15.0.3",
     "mermaid": "12.3.0",

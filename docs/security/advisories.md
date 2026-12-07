@@ -65,3 +65,21 @@ packages in `ts` dependencies and 3 dev-only (1 high). After the lockfile update
 
 After the update: a clean `npm ci` and `npm ls --all` pass, and the ts MCP and socket tests (283)
 pass.
+
+Audit of 2026-12-06 (npm 10.9.9, Node 22.23.5) found two runtime packages with four advisories.
+After the updates, `npm ci` and `npm ls --all` pass and `npm audit --omit=dev` reports 0.
+Checked the web and MCP page inputs and the service build's esbuild metafile against the output
+of `npm --workspace ts run package`. The two HTML files and all 203 service chunk files matched
+the inspected builds byte for byte.
+
+| Package (was → now) | Advisory | Severity | Shipped? | Decision (2026-12-06) |
+|---|---|---|---|---|
+| dompurify 3.4.18 → 3.5.1 | GHSA-hrxw-jjj6-2g2j (`SAFE_FOR_TEMPLATES` bypass) | high | Neither page contains DOMPurify. The packaged Mermaid compiler imports Archer's identity stub. | **Fixed in 3.5.1.** Archer passes no `dompurifyConfig`. Mermaid 12.3's `sanitizeText` defaults to `FORBID_TAGS: ["style"]`. Neither enables `SAFE_FOR_TEMPLATES`. In unbundled Node, Archer pins the instance shared with Mermaid so it can replace `sanitize` and `addHook` before parsing. Archer validates labels and its painters escape them. |
+| cross-spawn 7.0.6 → 7.1.2 | GHSA-ghv9-86vm-4v8m (Windows batch-file command injection) | critical | Absent from the packaged CLI, service, workers and pages. Only the third-party notices list it. | **Fixed in 7.1.2.** Both MCP client stdio transports import it to spawn a subprocess. Archer uses server stdio and an in-memory client transport. Its supported hosts are macOS, Linux and WSL. |
+| cross-spawn 7.0.6 → 7.1.2 | GHSA-m6qr-m48x-3xhh (Windows argument injection) | high | Same package inspection and transport path. | **Fixed in 7.1.2.** The affected Windows spawning code is absent. |
+| cross-spawn 7.0.6 → 7.1.2 | GHSA-w3gc-668g-rf8f (Windows command-name handling) | high | Same package inspection and transport path. | **Fixed in 7.1.2.** The affected code is absent. This advisory includes 7.1.0 in its affected range. |
+
+Both MCP packages request `cross-spawn@^7.0.5`. Eventsource 3.0.7 declares 7.0.6 in its own
+`overrides`, outside its runtime dependencies. On a scratch copy of the 0.15.5 manifests and
+lockfile, npm 10's `npm update cross-spawn --package-lock-only` selected 7.1.2 without a root
+override, so the fix is a lockfile update with no `overrides` entry; a clean `npm ci` keeps 7.1.2.
